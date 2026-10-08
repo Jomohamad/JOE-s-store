@@ -1,0 +1,3 @@
+import type {Metadata} from "next";import "./globals.css";import {StoreShell} from "@/components/storefront";import {storeConfig} from "@/config/store";
+export const metadata:Metadata={title:{default:`${storeConfig.name} — Power up your game`,template:`%s · ${storeConfig.name}`},description:storeConfig.description,metadataBase:new URL(process.env.NEXT_PUBLIC_APP_URL??"http://localhost:3000"),openGraph:{type:"website",siteName:storeConfig.name,title:`${storeConfig.name} — Power up your game`,description:storeConfig.description},twitter:{card:"summary_large_image"},robots:{index:true,follow:true}};
+export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body><StoreShell>{children}</StoreShell></body></html>}

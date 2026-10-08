@@ -1,0 +1,1 @@
+export const storeConfig = { name: "JOE's Store", description: "Instant game credits, currency, and digital top-ups built for gamers.", currency: "USD", locale: "en-US", supportEmail: "support@nexa.example" } as const;
