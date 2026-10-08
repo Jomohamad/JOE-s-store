@@ -1,5 +1,5 @@
 export const defaultSiteSettings={
-  storeName:"NEXA Gaming",
+  storeName:"JOE Store",
   description:"Instant game credits, currency, and digital top-ups built for gamers.",
   supportEmail:"support@example.com",
   heroBadge:"THE NEXT LEVEL STARTS HERE",

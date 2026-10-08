@@ -1,10 +1,10 @@
 "use client";
 
 import {createContext,useContext,useEffect,useState} from "react";
-import type {Category,Game,Offer,Product} from "@/lib/catalog";
+import type {Category,Game,Offer,Product,PromoBanner} from "@/lib/catalog";
 
-type Catalog={categories:Category[];games:Game[];products:Product[];offers:Offer[];loading:boolean};
-const emptyCatalog:Catalog={categories:[],games:[],products:[],offers:[],loading:true};
+type Catalog={categories:Category[];games:Game[];products:Product[];offers:Offer[];banners:PromoBanner[];loading:boolean};
+const emptyCatalog:Catalog={categories:[],games:[],products:[],offers:[],banners:[],loading:true};
 const CatalogContext=createContext<Catalog>(emptyCatalog);
 
 export function CatalogProvider({children}:{children:React.ReactNode}){

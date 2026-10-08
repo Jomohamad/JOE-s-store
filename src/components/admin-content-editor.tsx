@@ -43,7 +43,7 @@ export function AdminContentEditor(){
       <summary className="cursor-pointer list-none font-display font-bold">{section.title}</summary>
       <p className="mt-2 text-xs leading-5 text-[#9299a8]">{section.help}</p>
       <label className="sr-only" htmlFor={`edit-${section.key}`}>{section.title} JSON</label>
-      <textarea id={`edit-${section.key}`} spellCheck={false} value={drafts[section.key]??""} onChange={event=>setDrafts(value=>({...value,[section.key]:event.target.value}))} placeholder={loading?"Loading from database…":"Database content will appear here."} className="mt-4 min-h-64 w-full rounded border border-[#303643] bg-[#080a0f] p-4 font-mono text-xs leading-5 text-[#d7dde6] outline-none focus:border-[#c5ff4a]"/>
+      <textarea id={`edit-${section.key}`} spellCheck={false} value={drafts[section.key]??""} onChange={event=>setDrafts(value=>({...value,[section.key]:event.target.value}))} placeholder={loading?"Loading from database…":"Database content will appear here."} className="mt-4 min-h-64 w-full rounded border border-[#303643] bg-[#080a0f] p-4 font-mono text-xs leading-5 text-[#d7dde6] outline-none focus:border-[#55c8f5]"/>
       <button type="button" onClick={()=>void save(section.key)} disabled={loading||saving!==null||!drafts[section.key]} className="lime-button mt-3 px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50">{saving===section.key?"Saving…":"Save changes"}</button>
     </details>)}</div>
   </section>;

@@ -31,9 +31,9 @@ export default function ForgotPassword() {
   return <main className="wrap flex min-h-[65vh] items-center justify-center py-14"><form onSubmit={submit} className="panel w-full max-w-md rounded-xl p-7">
     <p className="eyebrow">ACCOUNT RECOVERY</p><h1 className="mt-2 font-display text-3xl font-bold">Reset your password</h1>
     <p className="mt-3 text-sm leading-6 text-[#a4acb8]">Enter your account email and we’ll send a secure reset link.</p>
-    <label className="mt-6 block text-xs text-[#aab1bd]">Email<input required name="email" type="email" autoComplete="email" className="mt-2 w-full rounded border border-[#333a47] bg-[#0a0d13] p-3 text-sm outline-none focus:border-[#c5ff4a]"/></label>
-    {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}{message && <p role="status" className="mt-4 text-sm text-[#c5ff4a]">{message}</p>}
+    <label className="mt-6 block text-xs text-[#aab1bd]">Email<input required name="email" type="email" autoComplete="email" className="mt-2 w-full rounded border border-[#333a47] bg-[#0a0d13] p-3 text-sm outline-none focus:border-[#55c8f5]"/></label>
+    {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}{message && <p role="status" className="mt-4 text-sm text-[#55c8f5]">{message}</p>}
     <button disabled={busy} className="lime-button mt-6 w-full py-3">{busy ? "Sending…" : "Send reset link"}</button>
-    <p className="mt-5 text-center text-sm text-[#a4acb8]"><a href="/login" className="text-[#c5ff4a]">Back to sign in</a></p>
+    <p className="mt-5 text-center text-sm text-[#a4acb8]"><a href="/login" className="text-[#55c8f5]">Back to sign in</a></p>
   </form></main>;
 }

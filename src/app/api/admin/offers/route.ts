@@ -68,12 +68,12 @@ export async function DELETE(request: NextRequest) {
   try {
     const { supabase, user, isAdmin } = await requireAdmin();
     if (!isAdmin || !user) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
-    const { error } = await supabase.from("offers").update({ is_active: false }).eq("id", id.data);
+    const { error } = await supabase.from("offers").delete().eq("id", id.data);
     if (error) throw error;
-    await supabase.from("audit_logs").insert({ admin_user_id: user.id, action: "DISABLE_OFFER", entity_type: "offer", entity_id: id.data });
+    await supabase.from("audit_logs").insert({ admin_user_id: user.id, action: "DELETE_OFFER", entity_type: "offer", entity_id: id.data });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("Could not disable offer", error);
-    return NextResponse.json({ error: "Could not disable this offer." }, { status: 503 });
+    console.error("Could not delete offer", error);
+    return NextResponse.json({ error: "Could not delete this offer." }, { status: 503 });
   }
 }

@@ -5,6 +5,15 @@ import { createClient } from "@/lib/supabase/client";
 
 type Passkey = { id: string; friendly_name?: string; created_at: string; last_used_at?: string };
 
+function passkeyOriginMessage() {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!configured) return "Passkeys are unavailable because the site's canonical URL is not configured.";
+  try {
+    const expected = new URL(configured).origin;
+    return window.location.origin === expected ? "" : `Passkeys are configured for ${expected}. Open that address to manage passkeys.`;
+  } catch { return "Passkeys are unavailable because the site's canonical URL is invalid."; }
+}
+
 export function PasskeySettings() {
   const [passkeys, setPasskeys] = useState<Passkey[]>([]);
   const [busy, setBusy] = useState(false);
@@ -12,6 +21,8 @@ export function PasskeySettings() {
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
+    const originMessage = passkeyOriginMessage();
+    if (originMessage) { setError(originMessage); setPasskeys([]); return; }
     const { data, error: listError } = await createClient().auth.passkey.list();
     if (listError) throw listError;
     setPasskeys(data ?? []);
@@ -49,7 +60,7 @@ export function PasskeySettings() {
       <button type="button" disabled={busy} onClick={() => void addPasskey()} className="lime-button px-4 py-2 text-sm">{busy ? "Working…" : "Add a passkey"}</button>
     </div>
     {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
-    {message && <p role="status" className="mt-4 text-sm text-[#c5ff4a]">{message}</p>}
+    {message && <p role="status" className="mt-4 text-sm text-[#55c8f5]">{message}</p>}
     <ul className="mt-4 divide-y divide-[#303643]">{passkeys.map((passkey) => <li key={passkey.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span>{passkey.friendly_name || "Passkey"}<span className="ml-2 text-xs text-[#9299a8]">Added {new Date(passkey.created_at).toLocaleDateString()}</span></span><button type="button" disabled={busy} onClick={() => void removePasskey(passkey.id)} className="text-xs text-red-300 underline">Remove</button></li>)}</ul>
     {!passkeys.length && !error && <p className="mt-3 text-sm text-[#9299a8]">No passkeys registered yet.</p>}
   </section>;

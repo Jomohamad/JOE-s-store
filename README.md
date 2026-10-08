@@ -1,6 +1,6 @@
-# JOE Gaming
+# JOE Store
 
-JOE Gaming is a Next.js 15 storefront for digital game currency and top-ups. Supabase Auth manages customer sessions; Supabase PostgreSQL stores the catalog, scheduled offers, orders, and store content. The browser uses the publishable key and RLS. Checkout pricing is recalculated inside a restricted database function.
+JOE Store is a Next.js 15 storefront for digital game currency and top-ups. Supabase Auth manages customer sessions; Supabase PostgreSQL stores the catalog, scheduled offers, orders, and store content. The browser uses the publishable key and RLS. Checkout pricing is recalculated inside a restricted database function.
 
 ## Requirements and stack
 
@@ -29,6 +29,8 @@ Set the values in `.env.local` before using authentication, the catalog API, adm
 | `SUPABASE_SERVICE_ROLE_KEY` | No | Server-only | Reserved for future trusted server jobs. This application does not use it. Never prefix it with `NEXT_PUBLIC_` or commit a real value. |
 | `PAYMENT_PROVIDER` | No | Server-only | Payment adapter selector. The included `mock` adapter is development-only and refuses production. |
 | `PAYMENT_SECRET` | No | Server-only | Reserved for a real payment adapter; never put payment credentials in browser code. |
+| `RESEND_API_KEY` | Required for newsletter sending | Server-only | Resend API key for confirmation and campaigns. |
+| `RESEND_FROM_EMAIL` | Required for newsletter sending | Server-only | Verified sender identity. |
 
 Do not add database passwords or Supabase secret/service-role keys to `.env.example`. Never commit `.env`, `.env.local`, or production credentials. The app connects to checkout through authenticated Supabase RPC functions; no direct database URL or elevated Prisma role is required.
 
@@ -45,7 +47,7 @@ npx supabase migration list --linked
 npx supabase db push --linked --include-seed
 ```
 
-The project migration history is `20261008143814_supabase_auth_dynamic_store`, `20261008160146_reconcile_store_schema_security`, and `20261008160258_lockdown_trigger_function_indexes`. The follow-up migrations preserve the unused Prisma tables under the non-exposed `legacy` schema, move private functions out of `public`, add settings, payments, fulfillment, coupon usage, and banner support, and lock down the profile trigger function. They do not drop or truncate rows.
+The existing project history also includes the storefront auth, schema, and security migrations. This work applied `20261008184732_auth_storefront_newsletter_improvements` and `20261008185014_harden_newsletter_and_public_sales` to the connected project. The follow-up migrations preserve the unused Prisma tables under the non-exposed `legacy` schema, move private functions out of `public`, add settings, payments, fulfillment, coupon usage, and banner support, and lock down the profile trigger function. They do not drop or truncate rows.
 
 ### Fresh Supabase project
 
@@ -60,10 +62,10 @@ Do not run `full_schema.sql` on the already-migrated project, and do not run it 
 
 SQL creates the database trigger and policies; provider and URL settings live in the Supabase Dashboard:
 
-1. Authentication → URL Configuration: set Site URL to `https://joes-store.vercel.app`. Add `http://localhost:3000/**` and `https://joes-store.vercel.app/**` to the redirect allow list. Add your production custom domain there too if you use one.
+1. Authentication → URL Configuration: set Site URL to the canonical production origin currently assigned in Vercel. Add `http://localhost:3000/**` and the canonical production origin plus `/auth/callback` to the redirect allow list. Use `http://localhost:3000` for local passkey enrollment, not `127.0.0.1`.
 2. Authentication → Providers: enable Email, require email confirmation, use a minimum password length of 12 and require lowercase, uppercase, digits, and symbols. Enable secure password changes.
 3. For Google sign-in, create a Web OAuth client in Google Cloud, add `https://ljmgvyvbvinrcdmxptrx.supabase.co/auth/v1/callback` as its authorized redirect URI, then enable Google in Supabase and paste the Google client ID and secret. The same callback URI is used regardless of the storefront domain.
-4. Authentication → Passkeys: enable passkeys with display name `JOE Gaming Store`, RP ID `joes-store.vercel.app`, and origin `https://joes-store.vercel.app`. Keep the RP ID stable after customers register passkeys. The store offers passkey sign-in and account-level enrollment/removal.
+4. Authentication → Passkeys: enable passkeys using the canonical production hostname as RP ID and its HTTPS origin. Local development uses `localhost` and `http://localhost:3000`. Keep the RP ID stable after customers register passkeys. Keep the RP ID stable after customers register passkeys. The store offers passkey sign-in and account-level enrollment/removal.
 5. Authentication → Email Templates: copy the templates from `supabase/templates/` into the corresponding Confirmation, Recovery, Magic Link, Email Change, Invite, Reauthentication, and password/email change notification templates. `supabase/config.toml` configures these for local Supabase development; hosted project templates must be saved in the Dashboard.
 6. Configure a production SMTP provider in Authentication → SMTP Settings for reliable confirmation and recovery delivery. The default sender is rate-limited and is not suitable for normal production traffic.
 7. Password recovery uses the same `/auth/callback` route and returns to `/reset-password`.
@@ -80,7 +82,7 @@ select id from auth.users where email = 'owner@example.com'
 on conflict (user_id) do nothing;
 ```
 
-Admin checks use the verified Supabase Auth user plus a row in `public.admin_users`. Editable user metadata is never used for authorization. There is no public admin promotion endpoint. After bootstrap, use `/admin`, `/admin/categories`, and `/admin/offers` to manage content.
+Admin checks use the verified Supabase Auth user plus a row in `public.admin_users`. Editable user metadata is never used for authorization. There is no public admin promotion endpoint. After bootstrap, use `/admin`, `/admin/categories`, `/admin/offers`, `/admin/promotions`, and `/admin/newsletter` to manage content. The connected project currently has zero admin memberships.
 
 ## Database model
 
@@ -112,7 +114,7 @@ The migration creates the public-read `store-media` bucket for storefront images
 - `/admin/offers`: schedule discounts by product, game, or category; filter scheduled, active, expired, or disabled offers.
 - Database records are the source of truth. The storefront refreshes catalog data periodically and after admin edits.
 
-The SQL also provides `payments`, `fulfillments`, `coupon_usages`, and `promo_banners` for operational integrations. Live payment processing, coupon application during checkout, automated top-up delivery, and banner editing still need provider/UI work; the included payment adapter intentionally does not accept production payments.
+The store now includes a promotions carousel/admin editor, coupon validation in checkout, confirmed newsletter subscriptions and admin campaigns, a dynamic sales aggregate, and editable account contact details. Real payment processing and automated top-up delivery still require a production payment and fulfillment provider; the included mock payment adapter refuses production payments.
 
 ## Development checks
 
@@ -141,3 +143,6 @@ Do not enable production checkout until a real payment adapter and signed webhoo
 - **Migration mismatch:** inspect `npx supabase migration list --linked`; use migrations for an existing database and `full_schema.sql` only for a fresh one.
 - **Expired offer remains visible:** check database timestamps/time zone, `is_active`, and that the app is using the `active_offers` view.
 - **Environment changes are ignored:** ensure the file is named `.env.local`, restart the dev server, and keep it out of Git.
+
+
+See [SETUP_REQUIRED.md](SETUP_REQUIRED.md) for provider setup, email templates/SMTP, newsletter sender setup, phone verification, and dashboard settings that still need provider credentials.

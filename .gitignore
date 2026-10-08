@@ -15,3 +15,4 @@ pnpm-debug.log*
 Thumbs.db
 package-lock.target-original.json
 .vercel
+.next-build/

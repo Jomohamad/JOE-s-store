@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getPaymentProvider } from "@/server/payments";
 
-const schema = z.object({ items: z.array(z.string().min(1)).min(1).max(50) });
+const schema = z.object({ items: z.array(z.string().min(1)).min(1).max(50), couponCode: z.string().trim().max(64).optional().nullable() });
 export async function POST(request: NextRequest) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Add products to your cart before checkout." }, { status: 400 });
@@ -15,6 +15,7 @@ export async function POST(request: NextRequest) {
     parsed.data.items.forEach((slug) => counts.set(slug, (counts.get(slug) ?? 0) + 1));
     const { data, error } = await supabase.rpc("create_checkout_order", {
       p_items: [...counts].map(([slug, quantity]) => ({ slug, quantity })),
+      p_coupon_code: parsed.data.couponCode || null,
     });
     if (error) throw error;
     const order = data as { id: string; subtotal: number; discount: number; total: number } | null;

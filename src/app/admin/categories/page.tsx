@@ -9,5 +9,5 @@ export default async function AdminCategoriesPage() {
   const { user, isAdmin } = auth;
   if (!user) redirect("/login?next=/admin/categories");
   if (!isAdmin) redirect("/account");
-  return <main className="wrap min-h-[65vh] py-12"><a href="/admin" className="text-xs text-[#c5ff4a]">← Admin overview</a><p className="eyebrow mt-6">CATALOG CONTROL</p><h1 className="mt-2 font-display text-4xl font-bold">Categories</h1><p className="mt-2 text-sm text-[#9299a8]">Categories are stored in Supabase and update the storefront catalog.</p><AdminManagement kind="categories"/></main>;
+  return <main className="wrap min-h-[65vh] py-12"><a href="/admin" className="text-xs text-[#55c8f5]">← Admin overview</a><p className="eyebrow mt-6">CATALOG CONTROL</p><h1 className="mt-2 font-display text-4xl font-bold">Categories</h1><p className="mt-2 text-sm text-[#9299a8]">Categories are stored in Supabase and update the storefront catalog.</p><AdminManagement kind="categories"/></main>;
 }

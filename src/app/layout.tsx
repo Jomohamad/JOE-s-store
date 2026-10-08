@@ -1,10 +1,12 @@
-import type {Metadata} from "next";
+import type {Metadata,Viewport} from "next";
 import "./globals.css";
 import {StoreShell} from "@/components/storefront";
 import {getSiteSettings} from "@/lib/site-settings.server";
 import {Analytics} from "@vercel/analytics/next";
+import {createClient} from "@/lib/supabase/server";
 
 export const dynamic="force-dynamic";
+export const viewport:Viewport={themeColor:"#55c8f5",width:"device-width",initialScale:1,viewportFit:"cover"};
 
 export async function generateMetadata():Promise<Metadata>{
   const settings=await getSiteSettings();
@@ -13,6 +15,11 @@ export async function generateMetadata():Promise<Metadata>{
     title:{default:title,template:`%s · ${settings.storeName}`},
     description:settings.description,
     metadataBase:new URL(process.env.NEXT_PUBLIC_SITE_URL??"http://localhost:3000"),
+    applicationName:settings.storeName,
+    manifest:"/manifest.webmanifest",
+    icons:{icon:[{url:"/icons/icon-192.png",sizes:"192x192",type:"image/png"},{url:"/icons/icon-512.png",sizes:"512x512",type:"image/png"}],apple:"/icons/apple-touch-icon.png"},
+    alternates:{canonical:"/"},
+    category:"shopping",
     openGraph:{type:"website",siteName:settings.storeName,title,description:settings.description},
     twitter:{card:"summary_large_image"},
     robots:{index:true,follow:true},
@@ -21,5 +28,9 @@ export async function generateMetadata():Promise<Metadata>{
 
 export default async function RootLayout({children}:{children:React.ReactNode}){
   const settings=await getSiteSettings();
-  return <html lang="en"><body><StoreShell settings={settings}>{children}</StoreShell><Analytics /></body></html>;
+  const supabase=await createClient();
+  const{data:{user}}=await supabase.auth.getUser();
+  let isAdmin=false;
+  if(user){const{data}=await supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();isAdmin=Boolean(data)}
+  return <html lang="en"><body><StoreShell settings={settings} userEmail={user?.email??null} isAdmin={isAdmin}>{children}</StoreShell><Analytics /></body></html>;
 }
