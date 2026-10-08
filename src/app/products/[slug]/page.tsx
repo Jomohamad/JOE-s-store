@@ -1,2 +1,11 @@
-import {ProductDetail} from "@/components/storefront";import {products} from "@/lib/catalog";import type {Metadata} from "next";
-export function generateStaticParams(){return products.map(p=>({slug:p.slug}))}export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{const{slug}=await params;const p=products.find(x=>x.slug===slug);return{title:p?`${p.amount} ${p.title}`:"Product not found",description:p?`Buy ${p.amount} for ${p.title} securely at JOE's Store.`:undefined}}export default async function ProductPage({params}:{params:Promise<{slug:string}>}){return <ProductDetail slug={(await params).slug}/>}
+import { ProductDetail } from "@/components/storefront";
+import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  return { title: slug.replaceAll("-", " ") };
+}
+export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  return <ProductDetail slug={(await params).slug}/>;
+}

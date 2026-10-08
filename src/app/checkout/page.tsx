@@ -1,5 +1,52 @@
 "use client";
-import {useEffect,useState} from "react";import type {FormEvent} from "react";import {products} from "@/lib/catalog";import {money} from "@/lib/utils";import {ShieldCheck,Zap} from "lucide-react";
-export default function Checkout(){const[ids,setIds]=useState<string[]>([]);const[email,setEmail]=useState("");const[step,setStep]=useState(1);const[busy,setBusy]=useState(false);const[message,setMessage]=useState("");useEffect(()=>{try{setIds(JSON.parse(localStorage.getItem("nexa-cart")||"[]"))}catch{setIds([])}},[]);const items=ids.map(id=>products.find(p=>p.slug===id)).filter((p):p is typeof products[number]=>!!p);const total=items.reduce((n,p)=>n+p.price,0);
-async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(step<3){setStep(step+1);return}setBusy(true);setMessage("");try{const res=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:ids,email})});const data=await res.json();if(!res.ok)throw new Error(data.error??"Checkout could not be started.");setMessage(`Pending order ${data.orderId} created. No payment has been taken; a payment provider must be configured to continue.`)}catch(err){setMessage(err instanceof Error?err.message:"Checkout failed.")}finally{setBusy(false)}}
-return <main className="wrap min-h-[70vh] py-12"><p className="eyebrow">SECURE CHECKOUT</p><h1 className="mt-2 font-display text-4xl font-bold">One last step.</h1><div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]"><form onSubmit={submit} className="panel rounded-lg p-5 sm:p-8"><div className="mb-8 flex items-center gap-2">{["Your details","Review","Payment"].map((s,i)=><div key={s} className="flex flex-1 items-center gap-2"><span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${step>=i+1?"bg-[#c5ff4a] text-black":"bg-[#242a35] text-[#858d9b]"}`}>{i+1}</span><span className={`hidden text-xs sm:block ${step>=i+1?"text-white":"text-[#858d9b]"}`}>{s}</span>{i<2&&<span className="h-px flex-1 bg-[#303643]"/>}</div>)}</div>{step===1&&<><h2 className="font-display text-xl font-bold">Where should we send your order?</h2><label className="mt-5 block text-xs text-[#aab1bd]">Email address<input name="email" required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-2 w-full rounded border border-[#333a47] bg-[#0a0d13] px-4 py-3 text-sm text-white outline-none focus:border-[#c5ff4a]" placeholder="you@example.com"/></label><p className="mt-4 text-xs text-[#888f9d]">An order confirmation and delivery updates will be sent to this email.</p></>}{step===2&&<><h2 className="font-display text-xl font-bold">Review your order</h2><p className="mt-3 text-sm text-[#9ca4b1]">Digital products are delivered electronically. Check your selections before continuing.</p><div className="mt-4 space-y-2">{items.map((p,i)=><div key={`${p.slug}-${i}`} className="flex justify-between text-sm"><span>{p.title} · {p.amount}</span><b>{money(p.price)}</b></div>)}</div><label className="mt-6 flex gap-2 text-xs leading-5 text-[#b3bac6]"><input required type="checkbox" className="accent-[#c5ff4a]"/>I agree to the digital product and refund policies and publisher terms.</label></>}{step===3&&<><h2 className="font-display text-xl font-bold">Payment</h2><div className="mt-5 rounded border border-[#c5ff4a44] bg-[#c5ff4a0a] p-4 text-sm leading-6 text-[#c5cbd5]"><ShieldCheck className="mb-2 text-[#c5ff4a]"/>Payments are handled by our secure payment provider. Card details are never stored by JOE Store. The development payment provider is disabled in production.</div><p className="mt-4 text-xs text-[#858d9b]">A real payment integration must be configured before orders can be paid.</p></>}{message&&<p role="status" className="mt-5 rounded border border-[#c5ff4a44] p-3 text-sm text-[#d4e3bc]">{message}</p>}<div className="mt-8 flex gap-3">{step>1&&<button type="button" onClick={()=>setStep(step-1)} className="outline-button px-5 py-3 text-sm">Back</button>}<button disabled={busy||!items.length} className="lime-button flex-1 py-3 text-sm disabled:opacity-50">{busy?"Processing…":step===3?"Create pending order":"Continue"}</button></div></form><aside className="panel h-fit rounded-lg p-5"><h2 className="font-display font-bold">Order summary</h2><div className="mt-4 space-y-3">{items.map((p,i)=><div key={`${p.slug}-${i}`} className="flex justify-between gap-3 text-xs"><span className="text-[#a6adba]">{p.title} · {p.amount}</span><b>{money(p.price)}</b></div>)}</div><div className="my-4 border-t border-[#303643]"/><div className="flex justify-between"><b>Total</b><b className="font-display text-lg">{money(total)}</b></div><p className="mt-4 flex items-center gap-2 text-[10px] text-[#9299a8]"><Zap size={13} className="text-[#c5ff4a]"/>Instant digital delivery after payment</p></aside></div></main>}
+
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import { useActiveOffers, useCatalog } from "@/components/catalog-context";
+import { createClient } from "@/lib/supabase/client";
+import { money } from "@/lib/utils";
+import { ShieldCheck, Zap } from "lucide-react";
+
+export default function Checkout() {
+  const [ids, setIds] = useState<string[]>([]);
+  const [step, setStep] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const { products, loading } = useCatalog();
+  const offers = useActiveOffers();
+  useEffect(() => {
+    try { setIds(JSON.parse(localStorage.getItem("nexa-cart") || "[]")); } catch { setIds([]); }
+    createClient().auth.getUser().then(({ data }) => setSignedIn(Boolean(data.user))).catch(() => setSignedIn(false));
+  }, []);
+  const items = ids.map((slug) => products.find((product) => product.slug === slug)).filter((product): product is NonNullable<typeof product> => Boolean(product));
+  const priced = useMemo(() => items.map((product) => {
+    const discount = offers.filter((offer) => offer.product_id === product.id || offer.game_id === product.gameId || offer.category_id === product.categoryId)
+      .reduce((best, offer) => Math.max(best, offer.discount_type === "percentage" ? product.price * offer.discount_value / 100 : offer.discount_value), 0);
+    return { product, price: Math.max(0, product.price - Math.min(product.price, discount)) };
+  }), [items, offers]);
+  const total = priced.reduce((sum, row) => sum + row.price, 0);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step < 3) { setStep(step + 1); return; }
+    if (!signedIn) { setMessage("Sign in before placing an order. Your cart will be saved in this browser."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: ids }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Checkout could not be started.");
+      setMessage(`Pending order ${data.orderId} created. Server confirmed ${money(data.total)} after applying valid offers. No payment was taken; configure a payment provider to continue.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Checkout failed."); }
+    finally { setBusy(false); }
+  }
+  return <main className="wrap min-h-[70vh] py-12"><p className="eyebrow">SECURE CHECKOUT</p><h1 className="mt-2 font-display text-4xl font-bold">One last step.</h1><div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
+    <form onSubmit={submit} className="panel rounded-lg p-5 sm:p-8"><div className="mb-8 flex items-center gap-2">{["Your account", "Review", "Payment"].map((label, index) => <div key={label} className="flex flex-1 items-center gap-2"><span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${step >= index + 1 ? "bg-[#c5ff4a] text-black" : "bg-[#242a35] text-[#858d9b]"}`}>{index + 1}</span><span className="hidden text-xs sm:block">{label}</span>{index < 2 && <span className="h-px flex-1 bg-[#303643]"/>}</div>)}</div>
+      {step === 1 && <><h2 className="font-display text-xl font-bold">{signedIn ? "Your account is ready" : "Sign in to continue"}</h2><p className="mt-3 text-sm leading-6 text-[#9ca4b1]">Orders are linked to your Supabase account so your receipts and order history stay with you.</p>{signedIn === false && <a href="/login?next=/checkout" className="lime-button mt-5 inline-flex px-5 py-3 text-sm">Sign in or create account</a>}</>}
+      {step === 2 && <><h2 className="font-display text-xl font-bold">Review your order</h2><p className="mt-3 text-sm text-[#9ca4b1]">Prices and scheduled offer validity are recalculated by the database when your order is created.</p><div className="mt-4 space-y-2">{priced.map(({ product, price }, index) => <div key={`${product.slug}-${index}`} className="flex justify-between text-sm"><span>{product.title} · {product.amount}</span><b>{money(price)}</b></div>)}</div><label className="mt-6 flex gap-2 text-xs leading-5 text-[#b3bac6]"><input required type="checkbox" className="accent-[#c5ff4a]"/>I agree to the digital product and refund policies and publisher terms.</label></>}
+      {step === 3 && <><h2 className="font-display text-xl font-bold">Payment</h2><div className="mt-5 rounded border border-[#c5ff4a44] bg-[#c5ff4a0a] p-4 text-sm leading-6 text-[#c5cbd5]"><ShieldCheck className="mb-2 text-[#c5ff4a]"/>Card details are never stored by JOE Store. A real payment provider must be configured before orders can be paid.</div></>}
+      {message && <p role="status" className="mt-5 rounded border border-[#c5ff4a44] p-3 text-sm text-[#d4e3bc]">{message}</p>}
+      <div className="mt-8 flex gap-3">{step > 1 && <button type="button" onClick={() => setStep(step - 1)} className="outline-button px-5 py-3 text-sm">Back</button>}<button disabled={busy || loading || !items.length || signedIn === null} className="lime-button flex-1 py-3 text-sm disabled:opacity-50">{busy ? "Processing…" : step === 3 ? "Create pending order" : "Continue"}</button></div>
+    </form>
+    <aside className="panel h-fit rounded-lg p-5"><h2 className="font-display font-bold">Order summary</h2><div className="mt-4 space-y-3">{priced.map(({ product, price }, index) => <div key={`${product.slug}-${index}`} className="flex justify-between gap-3 text-xs"><span className="text-[#a6adba]">{product.title} · {product.amount}</span><b>{money(price)}</b></div>)}</div><div className="my-4 border-t border-[#303643]"/><div className="flex justify-between"><b>Total</b><b className="font-display text-lg">{money(total)}</b></div><p className="mt-4 flex items-center gap-2 text-[10px] text-[#9299a8]"><Zap size={13} className="text-[#c5ff4a]"/>Instant digital delivery after payment</p></aside>
+  </div></main>;
+}

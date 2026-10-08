@@ -4,9 +4,9 @@ import {useEffect,useState} from "react";
 
 const sections=[
   {key:"settings",title:"Store and homepage settings",help:"Edit the store name, metadata, support address, and home hero. Save a JSON object."},
-  {key:"games",title:"Games",help:"Edit game details and visibility. Save a JSON array. Set active to false to hide a game."},
-  {key:"products",title:"Products and prices",help:"Edit product amounts, prices, stock, gameId, and visibility. Save a JSON array."},
-  {key:"coupons",title:"Coupons and offers",help:"Edit promo codes and limits. Save a JSON array; set active to false to disable a code."},
+  {key:"games",title:"Games",help:"Edit games stored in Supabase. Use categoryId to assign a category and active=false to hide a game."},
+  {key:"products",title:"Products and prices",help:"Edit products stored in Supabase. Use a gameId from the Games section; prices are read again by the server during checkout."},
+  {key:"coupons",title:"Coupons",help:"Edit stored coupon codes, discount rules, and limits. Percentage discounts are capped at 100%."},
   {key:"testimonials",title:"Testimonials",help:"Edit customer quotes and visibility. Save a JSON array."},
 ] as const;
 type SectionKey=typeof sections[number]["key"];
@@ -30,13 +30,14 @@ export function AdminContentEditor(){
         const body=await response.json();
         if(!response.ok)throw new Error(body.error??"The save failed.");
       }
-      setMessage(`${sections.find(section=>section.key===key)?.title} saved. Refresh the storefront to see the changes.`);
+      window.dispatchEvent(new Event("catalog-updated"));
+      setMessage(`${sections.find(section=>section.key===key)?.title} saved to Supabase.`);
     }catch(error){setMessage(error instanceof Error?error.message:"Enter valid JSON and try again.")}
     finally{setSaving(null)}
   }
 
   return <section className="mt-10" aria-labelledby="content-editor-title">
-    <div className="mb-5"><p className="eyebrow">LIVE DATABASE EDITOR</p><h2 id="content-editor-title" className="mt-2 font-display text-2xl font-bold">Manage your store</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-[#9299a8]">Changes are validated on the server and saved to Supabase through Prisma. Keep the database connection private; only admin accounts can save edits.</p></div>
+    <div className="mb-5"><p className="eyebrow">LIVE DATABASE EDITOR</p><h2 id="content-editor-title" className="mt-2 font-display text-2xl font-bold">Manage your store</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-[#9299a8]">Changes are validated on the server and written to Supabase PostgreSQL. Only users listed in the protected admin_users table can save edits.</p></div>
     {message&&<p role="status" className="mb-4 rounded border border-white/10 bg-[#11141b] p-3 text-sm text-[#cbd1dc]">{message}</p>}
     <div className="space-y-4">{sections.map(section=><details key={section.key} className="panel rounded-lg p-5" open={section.key==="settings"}>
       <summary className="cursor-pointer list-none font-display font-bold">{section.title}</summary>
@@ -47,4 +48,3 @@ export function AdminContentEditor(){
     </details>)}</div>
   </section>;
 }
-

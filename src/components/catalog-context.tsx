@@ -1,17 +1,22 @@
 "use client";
 
 import {createContext,useContext,useEffect,useState} from "react";
-import {games as fallbackGames,products as fallbackProducts,type Game,type Product} from "@/lib/catalog";
+import type {Category,Game,Offer,Product} from "@/lib/catalog";
 
-type Catalog={games:Game[];products:Product[]};
-const fallbackCatalog:Catalog={games:fallbackGames,products:fallbackProducts};
-const CatalogContext=createContext<Catalog>(fallbackCatalog);
+type Catalog={categories:Category[];games:Game[];products:Product[];offers:Offer[];loading:boolean};
+const emptyCatalog:Catalog={categories:[],games:[],products:[],offers:[],loading:true};
+const CatalogContext=createContext<Catalog>(emptyCatalog);
 
 export function CatalogProvider({children}:{children:React.ReactNode}){
-  const[catalog,setCatalog]=useState<Catalog>(fallbackCatalog);
-  useEffect(()=>{let live=true;fetch("/api/catalog").then(response=>response.ok?response.json():null).then(value=>{if(live&&value?.games&&value?.products)setCatalog(value)}).catch(()=>undefined);return()=>{live=false}},[]);
+  const[catalog,setCatalog]=useState<Catalog>(emptyCatalog);
+  useEffect(()=>{let live=true;const refresh=()=>fetch("/api/catalog",{cache:"no-store"}).then(async response=>{if(!response.ok)throw new Error("Catalog unavailable");return response.json()}).then(value=>{if(live)setCatalog({...value,loading:false})}).catch(()=>{if(live)setCatalog((current)=>({...current,loading:false}))});void refresh();const timer=window.setInterval(()=>void refresh(),60_000);window.addEventListener("focus",refresh);window.addEventListener("catalog-updated",refresh);return()=>{live=false;window.clearInterval(timer);window.removeEventListener("focus",refresh);window.removeEventListener("catalog-updated",refresh)}},[]);
   return <CatalogContext.Provider value={catalog}>{children}</CatalogContext.Provider>;
 }
 
 export function useCatalog(){return useContext(CatalogContext)}
-
+export function useActiveOffers(){
+  const{offers}=useCatalog();
+  const[now,setNow]=useState(Date.now());
+  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer)},[]);
+  return offers.filter(offer=>Date.parse(offer.starts_at)<=now&&Date.parse(offer.ends_at)>=now);
+}

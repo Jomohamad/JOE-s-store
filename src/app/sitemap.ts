@@ -1,1 +1,21 @@
-import type {MetadataRoute} from "next";import {games,products} from "@/lib/catalog";export default function sitemap():MetadataRoute.Sitemap{const base=process.env.NEXT_PUBLIC_APP_URL??"http://localhost:3000";return[{url:base,lastModified:new Date()},...games.map(g=>({url:`${base}/games/${g.slug}`,lastModified:new Date()})),...products.map(p=>({url:`${base}/products/${p.slug}`,lastModified:new Date()}))]}
+import type { MetadataRoute } from "next";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const fixed = ["", "/games", "/cart", "/support", "/terms", "/privacy", "/refund-policy", "/digital-product-policy"];
+  try {
+    const supabase = await createClient();
+    const [games, products] = await Promise.all([
+      supabase.from("games").select("slug").eq("is_active", true),
+      supabase.from("products").select("slug").eq("is_active", true),
+    ]);
+    if (games.error) throw games.error;
+    if (products.error) throw products.error;
+    return [...fixed.map((path) => ({ url: `${base}${path}`, lastModified: new Date() })), ...(games.data ?? []).map((game) => ({ url: `${base}/games/${game.slug}`, lastModified: new Date() })), ...(products.data ?? []).map((product) => ({ url: `${base}/products/${product.slug}`, lastModified: new Date() }))];
+  } catch (error) {
+    console.error("Could not build dynamic sitemap", error);
+    return fixed.map((path) => ({ url: `${base}${path}`, lastModified: new Date() }));
+  }
+}

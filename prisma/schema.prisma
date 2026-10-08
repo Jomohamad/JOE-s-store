@@ -215,4 +215,3 @@ model PaymentEvent {
   type        String
   processedAt DateTime @default(now())
 }
-
