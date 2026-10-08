@@ -3,6 +3,7 @@ import "./globals.css";
 import {StoreShell} from "@/components/storefront";
 import {getSiteSettings} from "@/lib/site-settings.server";
 import {Analytics} from "@vercel/analytics/next";
+import {SpeedInsights} from "@vercel/speed-insights/next";
 import {createClient} from "@/lib/supabase/server";
 
 export const dynamic="force-dynamic";
@@ -32,5 +33,5 @@ export default async function RootLayout({children}:{children:React.ReactNode}){
   const{data:{user}}=await supabase.auth.getUser();
   let isAdmin=false;
   if(user){const{data}=await supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();isAdmin=Boolean(data)}
-  return <html lang="en"><body><StoreShell settings={settings} userEmail={user?.email??null} isAdmin={isAdmin}>{children}</StoreShell><Analytics /></body></html>;
+  return <html lang="en"><body><StoreShell settings={settings} userEmail={user?.email??null} isAdmin={isAdmin}>{children}</StoreShell><Analytics /><SpeedInsights /></body></html>;
 }
