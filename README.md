@@ -54,7 +54,7 @@ Choose one setup path:
 - Recommended: link the new project and run the migration commands above.
 - SQL Editor: run `supabase/full_schema.sql` once on a fresh project, then run `supabase/seed.sql` if you want starter catalog records.
 
-Do not run `full_schema.sql` on the already-migrated project, and do not run it in addition to `db push`; it is a complete snapshot for fresh databases. The seed file is separate and safe to rerun.
+Do not run `full_schema.sql` on the already-migrated project, and do not run it in addition to `db push`; it is a complete snapshot for fresh databases. The seed file is separate and repeatable: it upserts the starter settings, categories, games, and products, and adds its sample offers only when they do not already exist. It resets matching starter rows to the values in the seed, so treat those sample records as development content.
 
 ### Supabase Auth dashboard configuration
 
