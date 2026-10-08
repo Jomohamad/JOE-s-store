@@ -12,7 +12,7 @@ export async function generateMetadata():Promise<Metadata>{
   return{
     title:{default:title,template:`%s · ${settings.storeName}`},
     description:settings.description,
-    metadataBase:new URL(process.env.NEXT_PUBLIC_APP_URL??"http://localhost:3000"),
+    metadataBase:new URL(process.env.NEXT_PUBLIC_SITE_URL??"http://localhost:3000"),
     openGraph:{type:"website",siteName:settings.storeName,title,description:settings.description},
     twitter:{card:"summary_large_image"},
     robots:{index:true,follow:true},

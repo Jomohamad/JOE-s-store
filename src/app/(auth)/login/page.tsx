@@ -50,6 +50,6 @@ export default function Login() {
     <button disabled={busy} className="lime-button mt-6 w-full py-3">{busy ? "Signing in…" : "Sign in"}</button>
     <div className="my-5 flex items-center gap-3 text-[10px] text-[#737c89]"><span className="h-px flex-1 bg-[#303643]"/>OR<span className="h-px flex-1 bg-[#303643]"/></div>
     <button type="button" disabled={busy} onClick={() => void google()} className="outline-button w-full py-3 text-sm">Continue with Google</button>
-    <p className="mt-5 text-center text-sm text-[#a4acb8]">New to JOE&apos;s Store? <a href="/register" className="text-[#c5ff4a]">Create an account</a></p>
+    <p className="mt-5 text-center text-sm text-[#a4acb8]">New to NEXA Gaming? <a href="/register" className="text-[#c5ff4a]">Create an account</a></p>
   </form></main>;
 }

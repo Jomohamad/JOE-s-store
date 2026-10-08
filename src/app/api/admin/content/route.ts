@@ -35,13 +35,14 @@ export async function GET() {
       supabase.from("products").select("*,games!inner(name,slug)").order("name"),
       supabase.from("testimonials").select("*").order("created_at", { ascending: false }),
       supabase.from("coupons").select("*").order("code"),
-      supabase.from("store_settings").select("*").eq("id", "default").maybeSingle(),
+      supabase.from("site_settings").select("value").eq("key", "storefront").maybeSingle(),
     ]);
     const error = games.error ?? products.error ?? testimonials.error ?? coupons.error ?? settings.error;
     if (error) throw error;
     const mappedGames = (games.data ?? []).map((game) => ({ id: game.id, slug: game.slug, name: game.name, categoryId: game.category_id, category: first(game.categories)?.name ?? "", platforms: game.platform, description: game.description, image: game.cover_url, featured: game.is_featured, active: game.is_active, sort_order: game.sort_order }));
     const mappedProducts = (products.data ?? []).map((product) => ({ id: product.id, slug: product.slug, name: product.name, gameId: product.game_id, game: first(product.games)?.name ?? "", categoryId: product.category_id, amount: product.currency_amount, description: product.description, price: Number(product.price), compareAt: product.compare_at_price ? Number(product.compare_at_price) : null, region: product.region, platform: product.platform, image: product.image_url, active: product.is_active }));
-    return NextResponse.json({ games: mappedGames, products: mappedProducts, testimonials: (testimonials.data ?? []).map(({ is_active, ...row }) => ({ ...row, active: is_active })), coupons: (coupons.data ?? []).map(({ discount_type, discount_value, max_discount, expires_at, usage_limit, is_active, ...row }) => ({ ...row, discount_type, discount_value: Number(discount_value), max_discount, expires_at, usage_limit, active: is_active })), settings: settings.data ? { storeName: settings.data.store_name, description: settings.data.description, supportEmail: settings.data.support_email, heroBadge: settings.data.hero_badge, heroTitle: settings.data.hero_title, heroHighlight: settings.data.hero_highlight, heroDescription: settings.data.hero_description, heroImage: settings.data.hero_image } : defaultSiteSettings });
+    const savedSettings = settings.data?.value && typeof settings.data.value === "object" && !Array.isArray(settings.data.value) ? settings.data.value as Partial<typeof defaultSiteSettings> : {};
+    return NextResponse.json({ games: mappedGames, products: mappedProducts, testimonials: (testimonials.data ?? []).map(({ is_active, ...row }) => ({ ...row, active: is_active })), coupons: (coupons.data ?? []).map(({ discount_type, discount_value, max_discount, expires_at, usage_limit, is_active, ...row }) => ({ ...row, discount_type, discount_value: Number(discount_value), max_discount, expires_at, usage_limit, active: is_active })), settings: { ...defaultSiteSettings, ...savedSettings } });
   } catch (error) { return errorResponse(error); }
 }
 
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
       if (result.error) throw result.error;
       return NextResponse.json({ ok: true, id: result.data?.id });
     }
-    const { error } = await supabase.from("store_settings").upsert({ id: "default", store_name: data.storeName, description: data.description, support_email: data.supportEmail, hero_badge: data.heroBadge, hero_title: data.heroTitle, hero_highlight: data.heroHighlight, hero_description: data.heroDescription, hero_image: data.heroImage });
+    const { error } = await supabase.from("site_settings").upsert({ key: "storefront", value: data }, { onConflict: "key" });
     if (error) throw error;
     return NextResponse.json({ ok: true });
   } catch (error) { return errorResponse(error); }

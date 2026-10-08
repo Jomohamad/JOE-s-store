@@ -4,19 +4,10 @@ import { defaultSiteSettings, type SiteSettings } from "@/lib/site-settings";
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
     const supabase = await createClient();
-    const { data: settings, error } = await supabase.from("store_settings").select("*").eq("id", "default").maybeSingle();
+    const { data: settings, error } = await supabase.from("site_settings").select("value").eq("key", "storefront").maybeSingle();
     if (error) throw error;
-    if (!settings) return defaultSiteSettings;
-    return {
-      storeName: settings.store_name,
-      description: settings.description,
-      supportEmail: settings.support_email,
-      heroBadge: settings.hero_badge,
-      heroTitle: settings.hero_title,
-      heroHighlight: settings.hero_highlight,
-      heroDescription: settings.hero_description,
-      heroImage: settings.hero_image,
-    };
+    if (!settings || !settings.value || typeof settings.value !== "object" || Array.isArray(settings.value)) return defaultSiteSettings;
+    return { ...defaultSiteSettings, ...(settings.value as Partial<SiteSettings>) };
   } catch (error) {
     console.warn("Site settings unavailable; using defaults.", error instanceof Error ? error.message : "Database error");
     return defaultSiteSettings;

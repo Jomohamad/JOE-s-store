@@ -1,61 +1,118 @@
-# JOE's Store
+# JOE Gaming
 
-A dark gaming storefront built with Next.js 15, React, TypeScript, Tailwind CSS 4, Supabase Auth, and Supabase PostgreSQL. Categories, games, products, store settings, coupons, testimonials, and scheduled offers are database records. The storefront reads them through the Supabase Data API; admin writes use a cookie-authenticated Supabase client and RLS.
+JOE Gaming is a Next.js 15 storefront for digital game currency and top-ups. Supabase Auth manages customer sessions; Supabase PostgreSQL stores the catalog, scheduled offers, orders, and store content. The browser uses the publishable key and RLS. Checkout pricing is recalculated inside a restricted database function.
 
-## Features
+## Requirements and stack
 
-- Email/password registration and login, Google OAuth, cookie-backed sessions, password recovery, and account sign-out through Supabase Auth.
-- Admin-only `/admin`, `/admin/categories`, and `/admin/offers` pages. Admin membership comes from `public.admin_users`, never editable user metadata.
-- Dynamic game catalog and categories, product prices, homepage settings, testimonials, and coupons.
-- Scheduled percentage and fixed-amount offers. A Postgres view filters start/end timestamps using database time. Checkout recalculates discounts from current product/offer records on the server and persists order totals to Supabase PostgreSQL.
-- RLS on application tables, audit records for admin content changes, and a public-read/admin-write `store-media` Storage bucket.
+- Node.js 20.9 or newer and npm
+- Next.js 15, React 19, TypeScript, Tailwind CSS 4
+- Supabase Auth, PostgreSQL, Storage, and `@supabase/ssr`
+- A Supabase project for connected auth/data flows
 
-## Supabase setup
-
-1. Create a Supabase project. In Project Settings → API, copy the Project URL and publishable key. Choose a strong database password and keep it private.
-2. Copy `.env.example` to `.env.local`. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL`, `DIRECT_URL`, and `NEXT_PUBLIC_APP_URL`. `SUPABASE_SERVICE_ROLE_KEY` is optional and unused by the app. Never expose it through a `NEXT_PUBLIC_` variable.
-3. Install dependencies and link/push the migrations:
-
-   ```bash
-   npm install
-   npx supabase login
-   npx supabase link --project-ref YOUR_PROJECT_REF
-   npx supabase db push --linked --include-seed
-   ```
-
-   This applies `supabase/migrations` and the idempotent sample catalog in `supabase/seed.sql`. It creates profiles, admin membership, categories, games, products, offers, coupons, testimonials, settings, orders, order items, audit logs, the active-offers view, RLS policies, and the storage bucket/policies.
-
-4. Create the restricted server checkout role in the Supabase SQL Editor. Use a unique password, and keep its connection URL only in server-side environment variables:
-
-   ```sql
-   create role prisma login password 'USE_A_UNIQUE_LONG_RANDOM_PASSWORD';
-   grant usage on schema public to prisma;
-   grant select on public.products, public.offers to prisma;
-   grant select (id) on public.orders to prisma;
-   grant insert on public.orders, public.order_items to prisma;
-   ```
-
-   The role has no RLS bypass and can only read checkout catalog rows and insert orders. RLS policies permit those operations only for the server connection role. Use its Supavisor transaction/session pooler URLs for `DATABASE_URL` and `DIRECT_URL`.
-
-5. In Supabase Authentication → URL Configuration, set the Site URL to your local or production origin and allow `/auth/callback` URLs. Enable Google in Authentication → Providers if Google sign-in is needed. In Google Cloud, set the authorized redirect URI to `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`.
-6. Create the first account from `/register`. Then promote that existing user once using the Supabase SQL Editor:
-
-   ```sql
-   insert into public.admin_users (user_id)
-   select id from auth.users where email = 'owner@example.com'
-   on conflict (user_id) do nothing;
-   ```
-
-   This is an initial bootstrap action. Afterward, manage categories, offers, games, products, and store content from the app's `/admin` pages. There is no public admin promotion flow.
-
-## Local development
+## Install and run
 
 ```bash
 npm install
+Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Useful checks:
+Set the values in `.env.local` before using authentication, the catalog API, admin tools, or checkout. The app uses `http://localhost:3000` by default for local callback URLs.
+
+## Environment variables
+
+| Variable | Required | Exposure | Purpose |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Public | Supabase project API URL from Project Settings → API. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Public | Supabase publishable key for browser and SSR clients. RLS protects data access. |
+| `NEXT_PUBLIC_SITE_URL` | Yes for canonical URLs | Public | Local or deployed site origin used by metadata, robots, and sitemap. |
+| `SUPABASE_SERVICE_ROLE_KEY` | No | Server-only | Reserved for future trusted server jobs. This application does not use it. Never prefix it with `NEXT_PUBLIC_` or commit a real value. |
+| `PAYMENT_PROVIDER` | No | Server-only | Payment adapter selector. The included `mock` adapter is development-only and refuses production. |
+| `PAYMENT_SECRET` | No | Server-only | Reserved for a real payment adapter; never put payment credentials in browser code. |
+
+Do not add database passwords or Supabase secret/service-role keys to `.env.example`. Never commit `.env`, `.env.local`, or production credentials. The app connects to checkout through authenticated Supabase RPC functions; no direct database URL or elevated Prisma role is required.
+
+## Supabase project setup
+
+The configured project is **JOE-s-store** (`ljmgvyvbvinrcdmxptrx`, `eu-west-1`). In Supabase Project Settings → API, copy its project URL and publishable key into `.env.local`.
+
+### Apply migrations to the existing project
+
+```bash
+npx supabase login
+npx supabase link --project-ref ljmgvyvbvinrcdmxptrx
+npx supabase migration list --linked
+npx supabase db push --linked --include-seed
+```
+
+The project migration history is `20261008143814_supabase_auth_dynamic_store`, `20261008160146_reconcile_store_schema_security`, and `20261008160258_lockdown_trigger_function_indexes`. The follow-up migrations preserve the unused Prisma tables under the non-exposed `legacy` schema, move private functions out of `public`, add settings, payments, fulfillment, coupon usage, and banner support, and lock down the profile trigger function. They do not drop or truncate rows.
+
+### Fresh Supabase project
+
+Choose one setup path:
+
+- Recommended: link the new project and run the migration commands above.
+- SQL Editor: run `supabase/full_schema.sql` once on a fresh project, then run `supabase/seed.sql` if you want starter catalog records.
+
+Do not run `full_schema.sql` on the already-migrated project, and do not run it in addition to `db push`; it is a complete snapshot for fresh databases. The seed file is separate and safe to rerun.
+
+### Supabase Auth dashboard configuration
+
+SQL creates the database trigger and policies; provider and URL settings live in the Supabase Dashboard:
+
+1. Authentication → URL Configuration: set Site URL to `http://localhost:3000` for local work. Add the deployed origin for production.
+2. Add allowed redirect URLs for `http://localhost:3000/auth/callback` and `https://YOUR_DOMAIN/auth/callback`.
+3. Authentication → Providers: enable Email. Choose whether new users must confirm their email and configure SMTP if you need reliable production delivery.
+4. For Google sign-in, enable Google and add the OAuth client ID/secret in Supabase. In Google Cloud, allow `https://ljmgvyvbvinrcdmxptrx.supabase.co/auth/v1/callback` as the authorized redirect URI.
+5. Password recovery uses the same `/auth/callback` route and returns to `/reset-password`.
+
+The app implements email/password signup and login, Google OAuth, session refresh, sign-out, password reset, and account access. Auth passwords are stored only by Supabase Auth, never in `profiles`.
+
+## First administrator
+
+Register the owner through `/register`, confirm the email if confirmation is enabled, then promote that existing account once in the Supabase SQL Editor:
+
+```sql
+insert into public.admin_users (user_id)
+select id from auth.users where email = 'owner@example.com'
+on conflict (user_id) do nothing;
+```
+
+Admin checks use the verified Supabase Auth user plus a row in `public.admin_users`. Editable user metadata is never used for authorization. There is no public admin promotion endpoint. After bootstrap, use `/admin`, `/admin/categories`, and `/admin/offers` to manage content.
+
+## Database model
+
+The schema is lowercase and follows the app's current catalog and checkout model:
+
+- `profiles`, `admin_users`
+- `categories`, `games`, `products`, `offers`, and the time-filtered `active_offers` view
+- `site_settings`, `promo_banners`, `testimonials`
+- `coupons`, `coupon_usages`
+- `orders`, `order_items`, `payments`, `fulfillments`
+- `audit_logs`
+
+Each product row is already one purchasable pack with its own amount and price, so a separate variants table would duplicate the current model. Wishlist and review tables are not included because those flows are not part of the current storefront. The earlier Auth.js/Prisma tables are retained in `legacy` for compatibility, with no Data API access; they are not used by the app.
+
+`profiles` is created by an `auth.users` trigger. The `private` schema holds security-definer functions with fixed search paths and restricted execute grants. Public storefront data is readable under RLS; customer order, payment, and coupon-usage reads are restricted to the owning account; content writes require an admin membership row. Payment and fulfillment data is not public.
+
+### Scheduled offers
+
+Offer visibility is based on `is_active`, `starts_at`, and `ends_at`. The `active_offers` view uses database time and `security_invoker = true`; expired offers need no manual status update. Checkout independently reloads the active product and best applicable offer before storing prices and snapshots.
+
+### Storage
+
+The migration creates the public-read `store-media` bucket for storefront images. Only administrators can upload, replace, or delete objects. Do not store credentials or customer payment data in the bucket.
+
+## Admin and normal operations
+
+- `/admin`: edit games, products, coupons, testimonials, and site settings; view order and revenue metrics.
+- `/admin/categories`: create, edit, reorder, disable, and search categories.
+- `/admin/offers`: schedule discounts by product, game, or category; filter scheduled, active, expired, or disabled offers.
+- Database records are the source of truth. The storefront refreshes catalog data periodically and after admin edits.
+
+The SQL also provides `payments`, `fulfillments`, `coupon_usages`, and `promo_banners` for operational integrations. Live payment processing, coupon application during checkout, automated top-up delivery, and banner editing still need provider/UI work; the included payment adapter intentionally does not accept production payments.
+
+## Development checks
 
 ```bash
 npm run lint
@@ -63,27 +120,22 @@ npm run typecheck
 npm run build
 ```
 
-## Data and offer rules
-
-- Add and reorder categories at `/admin/categories`; disable a category to hide it from public catalog reads.
-- Create and update games/products in the database editor at `/admin`. Product and game records use category IDs from Supabase.
-- Schedule offers at `/admin/offers` with local date/time inputs. The browser converts those values to ISO timestamps. PostgreSQL stores `timestamptz` values, keeps future and expired records for admins, and exposes only currently active offers through `active_offers`.
-- The storefront refreshes catalog data periodically and hides offers when their end time passes. Checkout independently reloads product and offer records using database `now()` and calculates the final amount server-side. Values sent from the browser never determine order prices.
-- Category/product images can use a URL or be uploaded to the `store-media` bucket from the admin editor. The bucket is publicly readable; only admins can write to it.
-
-## Security
-
-- The browser receives only the Supabase URL and publishable key. Supabase Auth stores sessions in secure cookies through `@supabase/ssr` and middleware refreshes them.
-- Every admin page and mutation verifies the signed-in Supabase user and an `admin_users` row. RLS independently blocks non-admin writes. User metadata and client-provided role fields are not used for authorization.
-- RLS is enabled on public tables. Anonymous users can read only active catalog records, active scheduled offers, public settings, and active testimonials. `admin_users` has no client insert/update/delete grants.
-- Do not commit `.env`, `.env.local`, Supabase keys, database URLs, payment secrets, or OAuth credentials. The optional service-role environment variable is server-only and is not used by this implementation.
+Create schema changes with `npx supabase migration new descriptive_name`, update the SQL, then apply and inspect them with `npx supabase db push --linked` and `npx supabase migration list --linked`. Run the Supabase security advisor after schema changes. Keep schema snapshots and migrations in sync.
 
 ## Deployment
 
-Configure the same required variables in Vercel Project Settings → Environment Variables for Preview and Production. Set `NEXT_PUBLIC_APP_URL` to the production domain, update Supabase Auth Site URL/redirect allow-list, then apply the Supabase migration and seed using the CLI commands above. Verify the production database and Google provider before sharing the public URL.
+For Vercel, add the three required public variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`) to Preview and Production. The optional service-role and payment secrets are server-only. Apply migrations to the intended Supabase project, add the deployed callback URL to Supabase Auth, then verify registration, confirmation, Google OAuth, admin access, catalog reads, and order pricing.
 
-The included payment provider is a development boundary, not a live payment integration. Configure a real payment processor and signed webhook handling before accepting payments. Automatic digital fulfillment also needs an approved provider. Review legal content, support details, and artwork rights before production use.
+Do not enable production checkout until a real payment adapter and signed webhook verification are implemented. Do not claim digital delivery until an approved fulfillment provider is connected. Review support/contact information, legal copy, regional pricing, and licensed artwork before launch.
 
-## Git
+## Troubleshooting
 
-Keep `.env.local` and other secrets out of commits. Commit `.env.example`, Supabase migrations, and seed data. Push code through the repository's approved GitHub branch workflow.
+- **Supabase connection fails:** check the project URL and publishable key, restart Next.js after changing `.env.local`, and confirm the project is active.
+- **RLS permission denied:** verify migrations were applied to the same project and that the request is authenticated/admin as required. Do not solve this by adding the service-role key to a browser client.
+- **Admin access denied:** confirm the signed-in email exists in `auth.users` and its ID is present in `public.admin_users`.
+- **OAuth redirect error:** add the exact callback origin in Supabase URL Configuration and verify Google Cloud's Supabase callback URI.
+- **Password reset does not return to the app:** allow the callback URL and enable email auth/SMTP in Supabase.
+- **Image upload fails:** check the `store-media` bucket, file type/size, admin membership, and storage policies.
+- **Migration mismatch:** inspect `npx supabase migration list --linked`; use migrations for an existing database and `full_schema.sql` only for a fresh one.
+- **Expired offer remains visible:** check database timestamps/time zone, `is_active`, and that the app is using the `active_offers` view.
+- **Environment changes are ignored:** ensure the file is named `.env.local`, restart the dev server, and keep it out of Git.
