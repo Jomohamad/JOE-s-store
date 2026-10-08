@@ -60,11 +60,13 @@ Do not run `full_schema.sql` on the already-migrated project, and do not run it 
 
 SQL creates the database trigger and policies; provider and URL settings live in the Supabase Dashboard:
 
-1. Authentication → URL Configuration: set Site URL to `http://localhost:3000` for local work. Add the deployed origin for production.
-2. Add allowed redirect URLs for `http://localhost:3000/auth/callback` and `https://YOUR_DOMAIN/auth/callback`.
-3. Authentication → Providers: enable Email. Choose whether new users must confirm their email and configure SMTP if you need reliable production delivery.
-4. For Google sign-in, enable Google and add the OAuth client ID/secret in Supabase. In Google Cloud, allow `https://ljmgvyvbvinrcdmxptrx.supabase.co/auth/v1/callback` as the authorized redirect URI.
-5. Password recovery uses the same `/auth/callback` route and returns to `/reset-password`.
+1. Authentication → URL Configuration: set Site URL to `https://joes-store.vercel.app`. Add `http://localhost:3000/**` and `https://joes-store.vercel.app/**` to the redirect allow list. Add your production custom domain there too if you use one.
+2. Authentication → Providers: enable Email, require email confirmation, use a minimum password length of 12 and require lowercase, uppercase, digits, and symbols. Enable secure password changes.
+3. For Google sign-in, create a Web OAuth client in Google Cloud, add `https://ljmgvyvbvinrcdmxptrx.supabase.co/auth/v1/callback` as its authorized redirect URI, then enable Google in Supabase and paste the Google client ID and secret. The same callback URI is used regardless of the storefront domain.
+4. Authentication → Passkeys: enable passkeys with display name `JOE Gaming Store`, RP ID `joes-store.vercel.app`, and origin `https://joes-store.vercel.app`. Keep the RP ID stable after customers register passkeys. The store offers passkey sign-in and account-level enrollment/removal.
+5. Authentication → Email Templates: copy the templates from `supabase/templates/` into the corresponding Confirmation, Recovery, Magic Link, Email Change, Invite, Reauthentication, and password/email change notification templates. `supabase/config.toml` configures these for local Supabase development; hosted project templates must be saved in the Dashboard.
+6. Configure a production SMTP provider in Authentication → SMTP Settings for reliable confirmation and recovery delivery. The default sender is rate-limited and is not suitable for normal production traffic.
+7. Password recovery uses the same `/auth/callback` route and returns to `/reset-password`.
 
 The app implements email/password signup and login, Google OAuth, session refresh, sign-out, password reset, and account access. Auth passwords are stored only by Supabase Auth, never in `profiles`.
 

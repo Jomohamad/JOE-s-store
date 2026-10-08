@@ -30,6 +30,15 @@ export default function Login() {
       if (authError) throw authError;
     } catch (err) { setError(err instanceof Error ? err.message : "Google sign-in is unavailable."); setBusy(false); }
   }
+  async function passkey() {
+    setBusy(true); setError("");
+    try {
+      const supabase = createClient();
+      const { error: authError } = await supabase.auth.signInWithPasskey();
+      if (authError) throw authError;
+      window.location.assign(safeNext());
+    } catch (err) { setError(err instanceof Error ? err.message : "Passkey sign-in is unavailable."); setBusy(false); }
+  }
   async function resetPassword() {
     const email = (document.querySelector<HTMLInputElement>("input[name=email]")?.value ?? "").trim();
     if (!email) { setError("Enter your email address first."); return; }
@@ -50,6 +59,7 @@ export default function Login() {
     <button disabled={busy} className="lime-button mt-6 w-full py-3">{busy ? "Signing in…" : "Sign in"}</button>
     <div className="my-5 flex items-center gap-3 text-[10px] text-[#737c89]"><span className="h-px flex-1 bg-[#303643]"/>OR<span className="h-px flex-1 bg-[#303643]"/></div>
     <button type="button" disabled={busy} onClick={() => void google()} className="outline-button w-full py-3 text-sm">Continue with Google</button>
+    <button type="button" disabled={busy} onClick={() => void passkey()} className="outline-button mt-3 w-full py-3 text-sm">Sign in with a passkey</button>
     <p className="mt-5 text-center text-sm text-[#a4acb8]">New to NEXA Gaming? <a href="/register" className="text-[#c5ff4a]">Create an account</a></p>
   </form></main>;
 }
