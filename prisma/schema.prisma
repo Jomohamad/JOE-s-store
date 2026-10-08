@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum Role {
@@ -193,6 +194,19 @@ model Testimonial {
   active Boolean @default(true)
 }
 
+model StoreSettings {
+  id              String   @id @default("default")
+  storeName       String   @default("JOE's Store")
+  description     String   @default("Instant game credits, currency, and digital top-ups built for gamers.")
+  supportEmail    String   @default("support@example.com")
+  heroBadge       String   @default("THE NEXT LEVEL STARTS HERE")
+  heroTitle       String   @default("Power up")
+  heroHighlight   String   @default("your game.")
+  heroDescription String   @default("Instant game credits, currency, and digital top-ups built for gamers who play to win.")
+  heroImage       String   @default("photo-1542751371-adc38448a05e")
+  updatedAt       DateTime @updatedAt
+}
+
 model PaymentEvent {
   id          String   @id @default(cuid())
   provider    String
@@ -201,3 +215,4 @@ model PaymentEvent {
   type        String
   processedAt DateTime @default(now())
 }
+
