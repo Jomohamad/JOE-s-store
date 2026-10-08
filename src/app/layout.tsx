@@ -2,6 +2,7 @@ import type {Metadata} from "next";
 import "./globals.css";
 import {StoreShell} from "@/components/storefront";
 import {getSiteSettings} from "@/lib/site-settings";
+import {Analytics} from "@vercel/analytics/next";
 
 export const dynamic="force-dynamic";
 
@@ -20,6 +21,6 @@ export async function generateMetadata():Promise<Metadata>{
 
 export default async function RootLayout({children}:{children:React.ReactNode}){
   const settings=await getSiteSettings();
-  return <html lang="en"><body><StoreShell settings={settings}>{children}</StoreShell></body></html>;
+  return <html lang="en"><body><StoreShell settings={settings}>{children}</StoreShell><Analytics /></body></html>;
 }
 
