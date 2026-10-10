@@ -1,5 +1,13 @@
 # JOE Store setup
 
+## Current hosting status
+
+The Vercel project is `joes-store`. Its generated project hostname is `https://joes-store-jomohamads-projects.vercel.app` (the latest production deployment also has a deployment-specific URL). Vercel's project metadata lists the generated hostname; use the project hostname for the canonical production URL.
+
+The requested `joe_store.vercel.app` cannot be used: underscores are not valid in a web hostname, and Vercel rejects it as an invalid domain. The closest spelling, `joe-store.vercel.app`, is already assigned to another Vercel team, so this project cannot claim it. The production `NEXT_PUBLIC_SITE_URL` variable has been set to the generated project hostname, and the production redeploy is ready. Both the generated project hostname and the redeploy URL return HTTP 200.
+
+If a shorter custom hostname is needed, choose a valid domain that the account owns or can register, add it to the `joes-store` project in Vercel, wait for Vercel to verify its DNS, and then update production `NEXT_PUBLIC_SITE_URL`. Update Supabase Auth's Site URL and redirect allow-list and the passkey relying-party ID/origin to match that final hostname. Do not use `joe-store.vercel.app` unless its current Vercel owner releases it or transfers it to this team.
+
 ## Supabase project
 
 The app uses the existing Supabase project JOE-s-store (ljmgvyvbvinrcdmxptrx). Database changes for newsletter consent, profile fields, coupons, promotional banners, and sales are in supabase/migrations.
@@ -40,4 +48,4 @@ Phone verification uses Supabase Auth SMS OTP. Configure an SMS provider in Supa
 
 ## Deployment
 
-Set NEXT_PUBLIC_SITE_URL to the canonical deployed origin in Vercel and redeploy. Allow the same origin and /auth/callback in Supabase. Passkeys bind to the hostname, so use one canonical domain consistently.
+The Vercel production `NEXT_PUBLIC_SITE_URL` is set to `https://joes-store-jomohamads-projects.vercel.app`, and the latest production deployment is ready. In Supabase Authentication → URL Configuration, set Site URL to the chosen canonical origin and allow that origin plus `/auth/callback`. Passkeys bind to the hostname, so use one canonical domain consistently. If you later attach a different domain, update Vercel, Supabase Auth, OAuth redirect settings, and the passkey RP ID together.
