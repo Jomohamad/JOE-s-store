@@ -16,3 +16,5 @@ Thumbs.db
 package-lock.target-original.json
 .vercel
 .next-build/
+# Supabase CLI local state
+supabase/.temp/
